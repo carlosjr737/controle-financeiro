@@ -66,9 +66,9 @@ def probar_contas() -> dict:
             if isinstance(itens, list):
                 for a in itens:
                     if isinstance(a, dict):
-                        contas.append({k: a.get(k) for k in
-                                       ("id", "account_id", "name", "type", "institution",
-                                        "product", "number", "brand") if a.get(k) is not None})
+                        # guarda tudo: o saldo vem em nomes que variam por banco
+                        # (balance, currentBalance, {amount, currency}...)
+                        contas.append(a)
             out[cam] = contas or _resumir(resp)
             if contas:
                 break

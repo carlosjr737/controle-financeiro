@@ -4,6 +4,26 @@ Lógica pura: recebe o que o probe devolveu e monta a mensagem. A chamada de red
 fica no adaptador (`deploy/probe_fatura.probar_contas`).
 """
 
+def _saldo(conta: dict):
+    """Saldo da conta, se o banco mandar. O nome do campo varia (balance,
+    currentBalance, availableBalance, saldo) e o valor às vezes vem aninhado
+    como {"amount": 1, "currency": "BRL"}."""
+    for chave, valor in (conta or {}).items():
+        k = str(chave).lower()
+        if "balance" not in k and "saldo" not in k:
+            continue
+        if isinstance(valor, bool):
+            continue
+        if isinstance(valor, (int, float)):
+            return float(valor)
+        if isinstance(valor, dict):
+            for interna in ("amount", "value", "valor"):
+                v = valor.get(interna)
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    return float(v)
+    return None
+
+
 def formatar_contas(resultado: dict, id_cartao: str | None = None) -> str:
     for itens in (resultado or {}).values():
         if not (isinstance(itens, list) and itens):
@@ -19,10 +39,13 @@ def formatar_contas(resultado: dict, id_cartao: str | None = None) -> str:
             marca = "  <- é o cartão, já configurado" if (
                 id_cartao and str(ident) == str(id_cartao)) else ""
             linhas.append(f"• {nome}" + (f" ({tipo})" if tipo else ""))
-            detalhe = " · ".join(str(a[k]) for k in ("number", "product", "brand")
-                                 if a.get(k))
-            if detalhe:
-                linhas.append(f"  {detalhe}")
+            partes = [str(a[k]) for k in ("number", "product", "brand") if a.get(k)]
+            saldo = _saldo(a)
+            if saldo is not None:
+                partes.append(f"saldo R$ {saldo:,.2f}".replace(",", "@")
+                              .replace(".", ",").replace("@", "."))
+            if partes:
+                linhas.append("  " + " · ".join(partes))
             linhas.append(f"  {ident}{marca}")
         linhas += ["", "Pra ligar o extrato, copie o id da CONTA CORRENTE e ponha "
                    "em XP_ACCOUNT_IDS_CONTA nas variáveis da Vercel (tipo Config)."]
