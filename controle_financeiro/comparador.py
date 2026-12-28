@@ -1,5 +1,6 @@
 # controle_financeiro/comparador.py
 from controle_financeiro.models import Orcamento, Categoria, Transacao
+from controle_financeiro.regras_negocio import eh_entrada
 
 TOLERANCIA_RS = 1.0   # ignora "estouros" de centavos (arredondamento da meta)
 
@@ -27,7 +28,10 @@ def comparar_orcamento(sessao, mes: str, realizado_externo: dict | None = None) 
                      .filter(Transacao.categoria_id == cat.id,
                              Transacao.mes_competencia == mes,
                              Transacao.status_classificacao != "estorno"))
-                realizado = sum(abs(t.valor) for t in q)
+                # entrada de dinheiro (crédito da conta) não vira "realizado"
+                # de uma linha de orçamento; o resto conta como antes.
+                realizado = sum(abs(t.valor) for t in q
+                                if not eh_entrada(t.tipo, t.valor))
         pct = (realizado / meta) if meta else 0.0
         resultado.append({"grupo": orc.grupo, "linha": orc.linha, "meta": meta,
                           "realizado": realizado, "pct": pct,

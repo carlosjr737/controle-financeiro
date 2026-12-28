@@ -52,6 +52,9 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
     portador = os.environ.get("PORTADOR", "Carlos")
     revisao_max = int(os.environ.get("REVISAO_MAX", "12"))
     page_size = int(os.environ.get("PAGE_SIZE", "500"))
+    # Pix/boleto/débito da conta só vão pra aba Fatura com esta chave ligada:
+    # enquanto houver Pix digitado à mão na aba, ligar contaria em dobro.
+    extrato_na_planilha = os.environ.get("EXTRATO_NA_PLANILHA") == "1"
     # janela = do 1º dia do mês ANTERIOR até hoje (cobre o mês corrente + atrasos).
     desde = (hoje.replace(day=1) - datetime.timedelta(days=1)).replace(day=1).isoformat()
     ate = hoje.isoformat()
@@ -65,7 +68,7 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
         try:
             from controle_financeiro.models import Transacao
             n = 0
-            for t in s.query(Transacao).all():
+            for t in s.query(Transacao).filter(Transacao.tipo == "cartao").all():
                 if t.data and len(t.data) >= 10:
                     alvo = competencia_ciclo(t.data, dia_fechamento)
                     if t.mes_competencia != alvo:
@@ -111,8 +114,9 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
         else:
             try:
                 escritor_fatura = criar_escritor_fatura()
-                resultado["fatura"] = {mes: escritor_fatura(mes, linhas_para_fatura(s, mes))}
-                gastos = [l["valor"] for l in linhas_para_fatura(s, mes) if l["valor"] > 0]
+                linhas = linhas_para_fatura(s, mes, incluir_conta=extrato_na_planilha)
+                resultado["fatura"] = {mes: escritor_fatura(mes, linhas)}
+                gastos = [l["valor"] for l in linhas if l["valor"] > 0]
                 resultado["cartao_mes"] = {"mes": mes, "lancamentos": len(gastos),
                                            "total": round(sum(gastos), 2)}
             except Exception as e:  # noqa: BLE001

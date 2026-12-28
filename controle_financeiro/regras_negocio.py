@@ -25,3 +25,13 @@ def eh_pagamento_cartao_conta(descricao: str | None) -> bool:
     Excluída do gasto pra não contar em dobro com as compras do cartão."""
     d = (descricao or "").strip().lower()
     return ("pagamento para banco xp" in d) or ("pagamento de fatura" in d)
+
+
+def eh_entrada(tipo: str | None, valor: float) -> bool:
+    """Dinheiro que ENTROU: crédito da conta corrente (salário, depósito, Pix
+    recebido, reembolso), gravado com valor negativo.
+
+    Estorno de cartão também é negativo e NÃO é entrada: é compra devolvida, e
+    continua abatendo o gasto do mês na aba Fatura.
+    """
+    return (tipo or "") == "conta" and valor < 0

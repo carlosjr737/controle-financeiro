@@ -25,14 +25,17 @@ def ingerir(sessao, fonte, classificador, desde: str, ate: str,
     raws = unicos
     novas = duplicadas = 0
     for raw in raws:
-        # conta corrente: só saídas (débito); ignora entradas e pagamento do cartão
+        # conta corrente: ignora só a saída que paga o cartão (contaria em dobro
+        # com as compras). A ENTRADA de dinheiro é registrada com valor negativo.
+        entrada = False
         if tipo == "conta":
-            if (raw.get("type") or "").upper() == "CREDIT":
-                continue
             if eh_pagamento_cartao_conta(raw.get("description")):
                 continue
+            entrada = (raw.get("type") or "").upper() == "CREDIT"
         dados = mapear_transacao(raw, portador=portador, tipo=tipo,
                                  dia_fechamento=dia_fechamento)
+        if entrada:
+            dados["valor"] = -abs(dados["valor"])
         t, criada = upsert_transacao(sessao, dados)
         if criada:
             novas += 1
