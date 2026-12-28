@@ -159,34 +159,46 @@ def _tratar_mensagem(msg):
         if texto.lower().startswith("/exportar"):
             # despeja o extrato cru numa aba, pra estudo fora do Telegram
             import datetime as _dt
-            from controle_financeiro.exportacao import linhas_do_extrato
+            from controle_financeiro.exportacao import (linhas_do_extrato,
+                                                        buscar_em_janelas)
             from controle_financeiro.fontes.banco_mcp import BancoMcpFonte
             from deploy.transporte_banco_mcp import criar_transporte
             from deploy.sheets_adapter import criar_escritor_extrato_bruto
             partes = texto.split(maxsplit=1)
             pedida = partes[1].strip() if len(partes) > 1 else ""
-            contas = [pedida] if pedida else [
-                c.strip() for c in
-                os.environ.get("XP_ACCOUNT_IDS_CONTA", "").split(",") if c.strip()]
-            if not contas:
-                responder_chat(chat_id, "Nenhuma conta configurada. "
-                                        "Use /exportar <id> ou veja /contas.")
-                return
             responder_chat(chat_id, "Exportando o extrato — leva até um minuto.")
             try:
-                fim = _dt.date.today()
-                desde = (fim - _dt.timedelta(days=400)).isoformat()
                 transporte = criar_transporte()
-                todas, por_conta = [], []
-                for conta in contas:
+                if pedida:
+                    contas = [(pedida, pedida[:8])]
+                else:
+                    # todas as contas do banco: uma exportação não apaga a outra
+                    from deploy.probe_fatura import probar_contas
+                    contas = []
+                    for itens in (probar_contas() or {}).values():
+                        if isinstance(itens, list):
+                            for a in itens:
+                                ident = (a or {}).get("id") or (a or {}).get("account_id")
+                                if ident:
+                                    contas.append((ident, (a.get("name") or ident)[:18]))
+                            if contas:
+                                break
+                if not contas:
+                    responder_chat(chat_id, "Não achei conta nenhuma. Veja /contas.")
+                    return
+                fim_p = _dt.date.today()
+                desde = (fim_p - _dt.timedelta(days=400)).isoformat()
+                todas, resumo = [], []
+                for ident, rotulo in contas:
                     fonte = BancoMcpFonte(transporte=transporte,
-                                          account_id=conta, page_size=500)
-                    txs = fonte.buscar_transacoes(desde, fim.isoformat())
-                    todas += linhas_do_extrato(txs, conta=conta)
-                    por_conta.append(f"{conta[:8]}…: {len(txs)}")
+                                          account_id=ident, page_size=500)
+                    txs = buscar_em_janelas(fonte, desde, fim_p.isoformat(),
+                                            dias=90)
+                    todas += linhas_do_extrato(txs, conta=rotulo)
+                    resumo.append(f"{rotulo}: {len(txs)}")
                 n = criar_escritor_extrato_bruto()(todas)
                 resp = (f"Pronto: {n} lançamento(s) na aba 'Extrato bruto'.\n"
-                        + "\n".join(por_conta))
+                        + "\n".join(resumo))
             except Exception as e:  # noqa: BLE001
                 resp = f"Não consegui exportar: {e}"
             responder_chat(chat_id, resp)
