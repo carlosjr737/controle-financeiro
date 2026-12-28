@@ -22,6 +22,11 @@ def _destinos_da_planilha():
 
 def _api(metodo: str, payload: dict):
     import requests
+    from controle_financeiro.sanitizar import sem_segredos
+    # ponto único de saída: nenhum texto sai daqui com segredo dentro.
+    # (28/12: um timeout de rede levou o token do bot pra dentro do chat.)
+    if isinstance(payload, dict) and payload.get("text"):
+        payload = dict(payload, text=sem_segredos(payload["text"]))
     requests.post(f"https://api.telegram.org/bot{_tok()}/{metodo}",
                   json=payload, timeout=15)
 
