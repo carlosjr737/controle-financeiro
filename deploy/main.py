@@ -85,6 +85,13 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
             sincronizar_categorias(s, criar_leitor_descricoes_dre()() + ["PGTO FATURA"])
         except Exception as e:  # noqa: BLE001
             resultado["orcamento_aviso"] = f"sync falhou: {e}"
+        # regras de classificação escritas na aba 'Regras'
+        try:
+            from controle_financeiro.regras_sync import sincronizar_regras
+            from deploy.sheets_adapter import criar_leitor_regras
+            resultado["regras"] = sincronizar_regras(s, criar_leitor_regras()())
+        except Exception as e:  # noqa: BLE001
+            resultado["regras_aviso"] = str(e)
 
         # 2. fontes + classificador
         transporte = criar_transporte()
@@ -105,6 +112,15 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
                                portador=portador, tipo=t, dia_fechamento=dia_fechamento)
         if extra:
             resultado["ingestao_extra"] = extra
+
+        # 3.1 regra nova vale pro que já está na fila, não só pro que chegar
+        # amanhã. Sem o fallback de IA aqui: é passagem em lote, só regra.
+        try:
+            from controle_financeiro.revisao import reclassificar_fila
+            resultado["reclassificados"] = reclassificar_fila(
+                s, Classificador(s), mes)
+        except Exception as e:  # noqa: BLE001
+            resultado["reclassificacao_aviso"] = str(e)
 
         # 4. constrói a aba 'Fatura' do MÊS ABERTO com o extrato do dia.
         # Meses já fechados/importados (fatura manual) ficam PROTEGIDOS.
