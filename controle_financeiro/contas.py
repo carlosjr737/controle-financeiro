@@ -110,3 +110,39 @@ def resumir_historico(transacoes: list) -> str:
                       f"saiu R$ {d['saiu']:,.0f}  entrou R$ {d['entrou']:,.0f}"
                       .replace(",", "."))
     return "\n".join(linhas)
+
+
+def formatar_resultado_ciclo(resultado: dict) -> str:
+    """Resumo do que a rodada fez, pra responder o /rodar no Telegram."""
+    r = resultado or {}
+    linhas = ["Rodada concluída."]
+
+    cartao = r.get("ingestao") or {}
+    if cartao:
+        linhas.append(f"Cartão: {cartao.get('novas', 0)} novo(s) "
+                      f"de {cartao.get('recebidas', 0)} lido(s).")
+    for tipo, d in (r.get("ingestao_extra") or {}).items():
+        linhas.append(f"Conta ({tipo}): {d.get('novas', 0)} novo(s) "
+                      f"de {d.get('recebidas', 0)} lido(s).")
+
+    fatura = r.get("fatura")
+    if isinstance(fatura, str):
+        linhas.append(f"Planilha: {fatura}")
+    elif isinstance(fatura, dict):
+        for mes, d in fatura.items():
+            if isinstance(d, dict):
+                linhas.append(f"Planilha {mes}: {d.get('anexadas', 0)} linha(s) "
+                              f"nova(s), {d.get('atualizadas', 0)} atualizada(s).")
+
+    if r.get("revisao_enviada") is not None:
+        linhas.append(f"Mandei {r['revisao_enviada']} pra você classificar.")
+
+    avisos = [f"{k}: {v}" for k, v in r.items() if k.endswith("_aviso")]
+    if avisos:
+        linhas.append("")
+        linhas.append("Avisos:")
+        linhas += [f"  - {a}" for a in avisos]
+
+    if len(linhas) == 1:
+        linhas.append("Nada novo pra registrar.")
+    return "\n".join(linhas)

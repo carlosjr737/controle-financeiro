@@ -156,6 +156,18 @@ def _tratar_mensagem(msg):
                 resp = f"Não consegui falar com o banco: {e}"
             responder_chat(chat_id, resp)
             return
+        if texto.lower().strip() in ("/rodar", "/atualizar"):
+            # dispara a rodada diária na hora (a rota do cron exige o
+            # CRON_SECRET, que na Vercel é write-only e ninguém consegue ler)
+            responder_chat(chat_id, "Rodando agora — leva até um minuto.")
+            from controle_financeiro.contas import formatar_resultado_ciclo
+            from deploy.main import rodar_ciclo
+            try:
+                resp = formatar_resultado_ciclo(rodar_ciclo())
+            except Exception as e:  # noqa: BLE001
+                resp = f"A rodada falhou: {e}"
+            responder_chat(chat_id, resp)
+            return
         if texto.lower().startswith("/historico"):
             partes = texto.split(maxsplit=1)
             conta = partes[1].strip() if len(partes) > 1 else ""
