@@ -51,3 +51,39 @@ def formatar_extrato(transacoes: list, conta: str, limite: int = 8) -> str:
     if len(transacoes) > limite:
         linhas.append(f"... e mais {len(transacoes) - limite}.")
     return "\n".join(linhas)
+
+
+def resumir_historico(transacoes: list) -> str:
+    """Quanto extrato o banco realmente entrega, mês a mês.
+
+    Serve pra saber se dá pra importar o ano inteiro: quem decide a janela de
+    histórico é o banco, não o robô.
+    """
+    if not transacoes:
+        return ("Nenhum lançamento no período pedido. O banco pode não guardar "
+                "histórico tão antigo nessa conexão.")
+    meses = {}
+    mais_antigo = None
+    for t in transacoes:
+        data = str(t.get("date", ""))[:10]
+        if len(data) < 7:
+            continue
+        try:
+            valor = abs(float(t.get("amount")))
+        except (TypeError, ValueError):
+            valor = 0.0
+        entrada = (t.get("type") or "").upper() == "CREDIT"
+        m = meses.setdefault(data[:7], {"n": 0, "entrou": 0.0, "saiu": 0.0})
+        m["n"] += 1
+        m["entrou" if entrada else "saiu"] += valor
+        if mais_antigo is None or data < mais_antigo:
+            mais_antigo = data
+    linhas = [f"Extrato disponível: {len(meses)} mes(es), "
+              f"{len(transacoes)} lançamentos.",
+              f"Mais antigo: {mais_antigo}", ""]
+    for mes in sorted(meses, reverse=True):
+        d = meses[mes]
+        linhas.append(f"{mes}: {d['n']:>3} lanç.  "
+                      f"saiu R$ {d['saiu']:,.0f}  entrou R$ {d['entrou']:,.0f}"
+                      .replace(",", "."))
+    return "\n".join(linhas)

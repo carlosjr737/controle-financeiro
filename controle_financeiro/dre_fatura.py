@@ -1,9 +1,8 @@
 """Alimenta a aba 'Fatura [mês]' (que a DRE soma via SUMIF) sem tocar nas
 fórmulas da DRE nem nas linhas manuais. As linhas do sistema levam Status 'OF'
 e um id na última coluna, pra deduplicar e atualizar a classificação depois."""
-from sqlalchemy import and_, or_
-
 from controle_financeiro.models import Transacao, Categoria
+from controle_financeiro.regras_negocio import eh_reembolso
 
 MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 
@@ -16,19 +15,22 @@ def linhas_para_fatura(sessao, mes: str, incluir_conta: bool = False) -> list[di
     `incluir_conta` liga o extrato da conta corrente (Pix, boleto, débito). Fica
     DESLIGADO por padrão de propósito: enquanto houver linha de Pix digitada à
     mão na aba, ligar isso contaria o mesmo gasto duas vezes.
-    Exclui estorno, pagamento de fatura e a entrada de dinheiro da conta.
+    Exclui estorno e pagamento de fatura. A entrada de dinheiro da conta fica
+    fora (vai pra receita), menos o reembolso: ele abate a saída correspondente.
     """
-    # cartão inteiro (inclusive estorno negativo, que abate); da conta, só saída
-    de_onde = Transacao.tipo == "cartao"
-    if incluir_conta:
-        de_onde = or_(de_onde, and_(Transacao.tipo == "conta", Transacao.valor > 0))
+    tipos = ["cartao", "conta"] if incluir_conta else ["cartao"]
     q = (sessao.query(Transacao)
          .filter(Transacao.mes_competencia == mes,
-                 de_onde,
+                 Transacao.tipo.in_(tipos),
                  Transacao.status_classificacao.notin_(["estorno", "pagamento"])))
     linhas = []
     for t in q:
         cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
+        # entrada de dinheiro na conta fica fora daqui (vai pra receita) — exceto
+        # reembolso, que precisa abater a saída que ele pagou por fora.
+        if (t.tipo == "conta" and t.valor < 0
+                and not eh_reembolso(cat.nome if cat else None)):
+            continue
         linhas.append({
             "id_externo": t.id_externo or f"local-{t.id}",
             "data": t.data or "",
@@ -57,7 +59,8 @@ def linhas_para_receita(sessao, mes: str) -> list[dict]:
     """Dinheiro que ENTROU no mês (salário, depósito, reembolso, Pix recebido).
 
     No banco a entrada fica com valor negativo — aqui ela sai positiva, que é
-    como a DRE mostra receita. Pagamento de fatura não é receita: fica de fora.
+    como a DRE mostra receita. Pagamento de fatura e reembolso não são receita:
+    ficam de fora.
     """
     q = (sessao.query(Transacao)
          .filter(Transacao.mes_competencia == mes,
@@ -67,6 +70,8 @@ def linhas_para_receita(sessao, mes: str) -> list[dict]:
     linhas = []
     for t in q:
         cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
+        if eh_reembolso(cat.nome if cat else None):
+            continue        # reembolso não é receita: abate o gasto na aba Fatura
         linhas.append({
             "id_externo": t.id_externo or f"local-{t.id}",
             "data": t.data or "",

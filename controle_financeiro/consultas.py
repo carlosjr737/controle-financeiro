@@ -88,6 +88,7 @@ def responder_comando(sessao, texto: str, mes: str, teto, hoje: str,
                 "/linha <categoria> — detalhe de uma linha\n/pendentes — o que falta confirmar\n"
                 "/corrigir <termo> — trocar a categoria de um gasto\n"
                 "/contas — ids das suas contas no banco\n"
-                "/extrato <id> — últimos lançamentos de uma conta\n\n"
+                "/extrato <id> — últimos lançamentos de uma conta\n"
+                "/historico <id> — quanto extrato o banco guarda\n\n"
                 "Ou mande uma pergunta normal, ex.: “quanto gastei com iFood?”")
     return "Não conheço esse comando. Mande /ajuda."
