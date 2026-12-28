@@ -35,3 +35,14 @@ def eh_entrada(tipo: str | None, valor: float) -> bool:
     continua abatendo o gasto do mês na aba Fatura.
     """
     return (tipo or "") == "conta" and valor < 0
+
+
+def eh_reembolso(categoria_nome: str | None) -> bool:
+    """Categoria de reembolso (ex.: 'Reembolso DK').
+
+    O dono paga fornecedores pela conta pessoal e recebe de volta. As duas
+    pernas levam a mesma categoria e vão as duas pra aba Fatura — a saída
+    positiva, a volta negativa — então a linha da DRE fecha em zero: não é gasto
+    dele nem ganho dele.
+    """
+    return "reembolso" in (categoria_nome or "").strip().lower()
