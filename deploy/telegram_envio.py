@@ -75,3 +75,9 @@ def editar_teclado(chat_id, message_id, teclado: dict) -> None:
 
 def responder_chat_botoes(chat_id, texto: str, teclado: dict) -> None:
     _api("sendMessage", {"chat_id": chat_id, "text": texto, "reply_markup": teclado})
+
+
+def avisar_dono(texto: str) -> None:
+    """Aviso técnico (rotina que falhou) só pro dono — não vai pros destinos
+    extras da planilha: a família não precisa receber erro de sistema."""
+    _api("sendMessage", {"chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": texto})
