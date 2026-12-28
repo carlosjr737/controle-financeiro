@@ -79,6 +79,10 @@ LLM_API_KEY=sk-ant-...
 # Google Sheets
 GOOGLE_SERVICE_ACCOUNT_JSON=/caminho/para/credenciais.json
 SHEET_ID=1AbC...                               # ID da sua planilha DRE
+
+# Extrato completo da conta corrente (Pix, boleto, débito, depósito)
+XP_ACCOUNT_IDS_CONTA=18ce...,9a7b...           # account_id de cada conta (vírgula)
+EXTRATO_NA_PLANILHA=0                          # 1 = manda Pix/boleto pra aba Fatura
 ```
 
 > **Segurança:** o `BANCO_MCP_TOKEN` (a URL `tk_…`) dá leitura aos seus dados
@@ -317,3 +321,66 @@ cliente de IA, envio no Telegram, leitor/escritor do Sheets, `main.py` e
 auth REST do Plus** no painel do mcp.ai, instalar as libs (`pip install requests
 gspread google-auth anthropic`) e escolher a **hospedagem**. É configuração, não
 desenvolvimento.
+
+
+---
+
+## 9. Extrato completo da conta + fechamento em rota própria
+
+Mudanças de 28/12/2026, a pedido do dono.
+
+### 9.1 O extrato completo (Pix, boleto, depósito)
+
+Até aqui o robô só lia o **cartão**. A conta corrente já era prevista no código,
+mas nunca foi ligada — e, mesmo ligada, a ingestão **descartava toda entrada** de
+dinheiro e a escrita na planilha filtrava só cartão. Por isso os Pix eram
+digitados à mão e os depósitos nunca apareciam.
+
+Como ligar, na ordem:
+
+1. Descubra o `account_id` de cada conta corrente: `GET /api/cron_diario` com o
+   header `X-Probe: contas` (precisa do `CRON_SECRET`).
+2. Preencha `XP_ACCOUNT_IDS_CONTA` na Vercel. **Só com isso** o robô já lê o
+   extrato, grava no banco e manda os lançamentos novos pros botões do Telegram.
+   Nada vai pra planilha ainda.
+3. **Antes de ligar `EXTRATO_NA_PLANILHA=1`, tire da aba `Fatura <mês>` os Pix
+   digitados à mão.** Se as duas coisas conviverem, o mesmo gasto conta duas
+   vezes. É por isso que a chave nasce desligada.
+
+Regras que valem para o extrato:
+
+- **Entrada de dinheiro entra com valor negativo** (`eh_entrada` em
+  `regras_negocio.py`). Ela nunca é somada como gasto: nem no orçamento, nem no
+  total do mês, nem na aba Fatura. No resumo diário aparece em "Entrou hoje".
+- **Estorno de cartão também é negativo e NÃO é entrada**: é compra devolvida e
+  continua abatendo o mês na aba Fatura.
+- **A saída que paga o cartão continua ignorada** — contá-la dobraria o gasto que
+  já veio nas compras.
+- **Competência da conta corrente é o mês do calendário**, não o ciclo da fatura.
+  Um salário do dia 05, com fatura fechando dia 7, é receita do mês em que caiu.
+  O ciclo de fatura vale só para o cartão.
+
+`linhas_para_receita(sessao, mes)` devolve as entradas do mês, prontas pra virar
+a receita da DRE. **Falta** escrever isso na planilha: depende de decidir o
+lugar na aba DRE (hoje a receita é digitada à mão) e de acesso de edição.
+
+### 9.2 O fechamento saiu do disparo diário
+
+O fechamento mensal rodava junto com o ciclo diário, no mesmo disparo do dia 1º,
+e o resumo do Telegram saía antes dele. Quando o disparo estourava o tempo da
+Vercel, o fechamento morria sem avisar: foi o que sumiu com **ago, nov e dez de
+2026** na DRE da Família.
+
+Agora:
+
+- Rota própria `GET /api/fechar_mes`, com cron `40 12 1 * *` (9h40 de Brasília
+  no dia 1º) — orçamento de tempo só dele.
+- **Se falhar, avisa no Telegram** (só pro dono, não pros destinos extras).
+- **Repor um mês que falhou:** `GET /api/fechar_mes?mes=2026-10`. A aba é limpa
+  antes de ser reescrita, então repetir não duplica nada.
+
+E o bug que zerava o `Realizado`: o fechamento somava pelo **banco** enquanto o
+resumo diário soma pela **aba Fatura**. Ele já lia o total da planilha pra montar
+a coluna da aba `Orçamentos` e não usava esse número no Realizado. Agora o mesmo
+total alimenta os três. Sem conseguir ler a planilha, ele cai no banco **e avisa**
+no Telegram (`fonte_realizado` diz de onde veio).

@@ -14,3 +14,4 @@ __pycache__/
 pytest-cache-files-*
 *.db
 controle.db
+.venv/

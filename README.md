@@ -15,6 +15,8 @@ Sistema de acompanhamento de gastos orçado-vs-real, treinado no histórico do S
 - Plano 1: motor de classificação (offline) — 95,5% de acurácia no histórico real.
 - Plano 2: ingestão (Banco MCP REST, dedup por id_externo) + sync do orçamento (Sheets) + config Postgres.
 - Plano 3: comparador orçado-vs-real, alertas, resumo/bot Telegram, aprendizado, fallback de IA.
+- 28/12/2026: extrato completo da conta (Pix, boleto, depósito) e fechamento
+  em rota própria — ver `DEPLOY.md` §9.
 - Falta (deploy): transporte HTTP real do Banco MCP (plano Plus), adaptador Google Sheets, cliente LLM, token do bot Telegram; e o Plano 4 (agendamento + fechamento).
 
 Tudo testável offline (37 testes). As integrações externas são injetáveis.
