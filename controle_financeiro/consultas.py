@@ -86,6 +86,7 @@ def responder_comando(sessao, texto: str, mes: str, teto, hoje: str,
     if cmd == "/ajuda":
         return ("Comandos:\n/resumo — status do mês\n/revisar — classificar gastos (botões)\n"
                 "/linha <categoria> — detalhe de uma linha\n/pendentes — o que falta confirmar\n"
-                "/corrigir <termo> — trocar a categoria de um gasto\n\n"
+                "/corrigir <termo> — trocar a categoria de um gasto\n"
+                "/contas — ids das suas contas no banco\n\n"
                 "Ou mande uma pergunta normal, ex.: “quanto gastei com iFood?”")
     return "Não conheço esse comando. Mande /ajuda."
