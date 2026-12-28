@@ -145,6 +145,17 @@ def _tratar_mensagem(msg):
             termo = partes[1] if len(partes) > 1 else None
             _enviar_correcao(s, chat_id, mes, termo)
             return
+        if texto.lower().strip() == "/contas":
+            # ids das contas do banco, pra ligar o extrato sem entrar no painel
+            from controle_financeiro.contas import formatar_contas
+            from deploy.probe_fatura import probar_contas
+            try:
+                resp = formatar_contas(probar_contas(),
+                                       id_cartao=os.environ.get("XP_ACCOUNT_ID_CARTAO"))
+            except Exception as e:  # noqa: BLE001
+                resp = f"Não consegui falar com o banco: {e}"
+            responder_chat(chat_id, resp)
+            return
         # FONTE ÚNICA: lê os totais da aba Fatura (cartão + Pix) e sincroniza as
         # metas da planilha — vale para comandos E perguntas livres (IA).
         realizado_externo = _totais_fatura(s, mes)
