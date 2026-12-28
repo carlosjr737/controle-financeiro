@@ -267,3 +267,25 @@ def criar_leitor_regras(planilha=None, aba: str = "Regras"):
                 linhas.append({"padrao": padrao, "classificacao": classe})
         return linhas
     return leitor
+
+
+def criar_escritor_extrato_bruto(planilha=None, aba: str = "Extrato bruto"):
+    """Despeja o extrato cru numa aba, numa chamada só.
+
+    Limpa antes: rodar de novo substitui, não duplica. É aba de estudo — a DRE
+    não lê nada daqui.
+    """
+    from controle_financeiro.exportacao import CABECALHO
+
+    def escritor(linhas: list) -> int:
+        import gspread
+        pl = planilha or _abrir_planilha()
+        try:
+            ws = pl.worksheet(aba)
+        except gspread.WorksheetNotFound:
+            ws = pl.add_worksheet(title=aba, rows=max(len(linhas) + 50, 200),
+                                  cols=len(CABECALHO) + 2)
+        ws.clear()
+        ws.append_rows([CABECALHO] + list(linhas), value_input_option="USER_ENTERED")
+        return len(linhas)
+    return escritor

@@ -156,6 +156,41 @@ def _tratar_mensagem(msg):
                 resp = f"Não consegui falar com o banco: {e}"
             responder_chat(chat_id, resp)
             return
+        if texto.lower().startswith("/exportar"):
+            # despeja o extrato cru numa aba, pra estudo fora do Telegram
+            import datetime as _dt
+            from controle_financeiro.exportacao import linhas_do_extrato
+            from controle_financeiro.fontes.banco_mcp import BancoMcpFonte
+            from deploy.transporte_banco_mcp import criar_transporte
+            from deploy.sheets_adapter import criar_escritor_extrato_bruto
+            partes = texto.split(maxsplit=1)
+            pedida = partes[1].strip() if len(partes) > 1 else ""
+            contas = [pedida] if pedida else [
+                c.strip() for c in
+                os.environ.get("XP_ACCOUNT_IDS_CONTA", "").split(",") if c.strip()]
+            if not contas:
+                responder_chat(chat_id, "Nenhuma conta configurada. "
+                                        "Use /exportar <id> ou veja /contas.")
+                return
+            responder_chat(chat_id, "Exportando o extrato — leva até um minuto.")
+            try:
+                fim = _dt.date.today()
+                desde = (fim - _dt.timedelta(days=400)).isoformat()
+                transporte = criar_transporte()
+                todas, por_conta = [], []
+                for conta in contas:
+                    fonte = BancoMcpFonte(transporte=transporte,
+                                          account_id=conta, page_size=500)
+                    txs = fonte.buscar_transacoes(desde, fim.isoformat())
+                    todas += linhas_do_extrato(txs, conta=conta)
+                    por_conta.append(f"{conta[:8]}…: {len(txs)}")
+                n = criar_escritor_extrato_bruto()(todas)
+                resp = (f"Pronto: {n} lançamento(s) na aba 'Extrato bruto'.\n"
+                        + "\n".join(por_conta))
+            except Exception as e:  # noqa: BLE001
+                resp = f"Não consegui exportar: {e}"
+            responder_chat(chat_id, resp)
+            return
         if texto.lower().strip() in ("/rodar", "/atualizar"):
             # dispara a rodada diária na hora (a rota do cron exige o
             # CRON_SECRET, que na Vercel é write-only e ninguém consegue ler)
