@@ -12,6 +12,7 @@ class Resultado:
 
 class Classificador:
     MIN_SUBSTRING = 4        # menos que isso casa com qualquer coisa
+    PRIORIDADE_ESCRITA = 150  # daqui pra cima, foi gente que escreveu
 
     def __init__(self, sessao, fallback: Optional[Callable[[str, list], Optional[str]]] = None):
         self.sessao = sessao
@@ -41,7 +42,12 @@ class Classificador:
         if candidatos:
             melhor = max(candidatos,
                          key=lambda r: (len(r.padrao), r.prioridade or 0))
-            return Resultado(self._nome(melhor.categoria_id), 0.7, "substring",
+            # Regra que uma PESSOA escreveu (aba ou correção pelo botão) vale
+            # como certeza e tira o lançamento da fila. Regra aprendida sozinha
+            # do histórico continua sendo palpite, e fica pra conferir.
+            escrita = (melhor.prioridade or 0) >= self.PRIORIDADE_ESCRITA
+            return Resultado(self._nome(melhor.categoria_id),
+                             1.0 if escrita else 0.7, "substring",
                              f"padrao '{melhor.padrao}' contido em '{chave}'")
 
         # 3) fallback injetavel (LLM no Plano 3)
