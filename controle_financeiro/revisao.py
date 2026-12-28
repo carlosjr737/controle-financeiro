@@ -27,6 +27,14 @@ def categorias_frequentes(sessao, n: int = 6) -> list:
          .order_by(func.count(Transacao.id).desc()).limit(n))
     return [(cid, nome) for cid, nome in q]
 
+def contar_para_revisar(sessao, mes: str) -> int:
+    """Tamanho real da fila de classificação (sem limite de página)."""
+    return (sessao.query(Transacao)
+            .filter(Transacao.mes_competencia == mes,
+                    Transacao.status_classificacao.in_(["sugerida", "pendente"]),
+                    Transacao.confianca < 1.0).count())
+
+
 def transacoes_para_revisar(sessao, mes: str, limite: int = 12) -> list:
     """Itens que valem revisão: confiança < 1.0 (IA/substring/pendente) e ainda
     não confirmados. As regras de alta confiança (1.0) não aparecem."""
