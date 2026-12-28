@@ -19,8 +19,12 @@ def test_detalhe_linha():
     assert "Uber: R$ 380 / R$ 450" in txt and "DL*Uber" in txt
 
 def test_pendentes_texto():
+    # Sao 2, nao 1: alem do "pendente" (LOJA X), o "DL*Uber" e uma sugestao com
+    # confianca 0, e sugestao fraca sempre esteve na fila dos botoes — o
+    # comando e que nao mostrava. Corrigido em 28/12 (ver test_pendentes_fila).
     s = _sessao()
-    assert "Pendentes (1)" in pendentes_texto(s, "2026-06") and "LOJA X" in pendentes_texto(s, "2026-06")
+    txt = pendentes_texto(s, "2026-06")
+    assert "Pendentes (2)" in txt and "LOJA X" in txt and "DL*Uber" in txt
 
 def test_contexto_para_ia():
     s = _sessao()

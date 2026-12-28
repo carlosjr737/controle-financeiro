@@ -27,15 +27,29 @@ def detalhe_linha(sessao, mes: str, categoria_nome: str,
             partes.append(f"  - {t.data or ''} {t.estabelecimento[:24]} R$ {abs(t.valor):.0f}")
     return "\n".join(partes)
 
-def pendentes_texto(sessao, mes: str) -> str:
-    pend = (sessao.query(Transacao)
-            .filter(Transacao.mes_competencia == mes,
-                    Transacao.status_classificacao == "pendente").all())
-    if not pend:
+def pendentes_texto(sessao, mes: str, limite: int = 40) -> str:
+    """A fila REAL de classificação: o que o robô não soube (pendente) E o que
+    ele palpitou com pouca confiança (sugerida) — que é o que cai nos botões.
+
+    Antes isto contava só "pendente" e respondia "Nenhum pendente" com mais de
+    cem lançamentos esperando, enquanto os botões chegavam normalmente.
+    """
+    from controle_financeiro.revisao import (contar_para_revisar,
+                                             transacoes_para_revisar)
+    total = contar_para_revisar(sessao, mes)
+    if not total:
         return "Nenhum pendente. 🎉"
-    partes = [f"Pendentes ({len(pend)}):"]
-    for t in pend[:30]:
-        partes.append(f"  - {t.estabelecimento[:26]} R$ {abs(t.valor):.0f}")
+    itens = transacoes_para_revisar(sessao, mes, limite=limite)
+    partes = [f"Pendentes ({total}) — esperando sua classificação:"]
+    for i in itens:
+        data = (i.get("data") or "")[-5:].replace("-", "/")
+        palpite = f" → {i['categoria_nome']}?" if i.get("categoria_nome") else ""
+        inicio = f"  - {data} " if data else "  - "
+        partes.append(f"{inicio}{i['estabelecimento'][:26]} "
+                      f"R$ {i['valor']:.0f}{palpite}")
+    if total > len(itens):
+        partes.append(f"(mostrando {len(itens)} de {total})")
+    partes.append("Use /revisar pra classificar com botões.")
     return "\n".join(partes)
 
 def contexto_para_ia(sessao, mes: str, realizado_externo: dict | None = None,
