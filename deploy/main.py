@@ -163,6 +163,13 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
         except Exception as e:  # noqa: BLE001
             resultado["revisao_aviso"] = str(e)
 
+        # tamanho real da fila, pra dar pra medir se as regras estão ajudando
+        try:
+            from controle_financeiro.revisao import contar_para_revisar
+            resultado["fila"] = contar_para_revisar(s, mes)
+        except Exception as e:  # noqa: BLE001
+            resultado["fila_aviso"] = str(e)
+
         return resultado
     finally:
         s.close(); engine.dispose()

@@ -134,8 +134,18 @@ def formatar_resultado_ciclo(resultado: dict) -> str:
                 linhas.append(f"Planilha {mes}: {d.get('anexadas', 0)} linha(s) "
                               f"nova(s), {d.get('atualizadas', 0)} atualizada(s).")
 
+    # efeito das regras: sem isso ninguém vê se a aba Regras está funcionando
+    if r.get("regras") is not None:
+        linhas.append(f"Regras lidas da planilha: {r['regras']}.")
+    if r.get("reclassificados"):
+        linhas.append(f"Reclassificados com as regras: {r['reclassificados']}.")
     if r.get("revisao_enviada") is not None:
         linhas.append(f"Mandei {r['revisao_enviada']} pra você classificar.")
+    fila = r.get("fila")
+    if fila:
+        linhas.append(f"Ainda na fila, no total: {fila}.")
+    elif fila == 0:
+        linhas.append("Fila zerada: nada esperando classificação. 🎉")
 
     avisos = [f"{k}: {v}" for k, v in r.items() if k.endswith("_aviso")]
     if avisos:
