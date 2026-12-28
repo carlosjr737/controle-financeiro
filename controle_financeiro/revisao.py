@@ -66,3 +66,32 @@ def transacoes_para_corrigir(sessao, mes: str, termo: str | None = None, limite:
         itens.append({"id": t.id, "estabelecimento": t.estabelecimento, "data": t.data or "",
                       "valor": abs(t.valor), "categoria_nome": cat.nome if cat else None})
     return itens
+
+
+def reclassificar_fila(sessao, classificador, mes: str, limite: int = 500) -> int:
+    """Re-roda o classificador na fila inteira do mês (pendente + sugestão
+    fraca). Serve pra uma regra nova valer no que já está esperando, em vez de
+    só no que chegar amanhã.
+
+    Nunca mexe no que o dono já confirmou: status "confirmada" e confiança 1.0
+    ficam de fora pela própria consulta.
+    """
+    fila = (sessao.query(Transacao)
+            .filter(Transacao.mes_competencia == mes,
+                    Transacao.status_classificacao.in_(["sugerida", "pendente"]),
+                    Transacao.confianca < 1.0)
+            .limit(limite).all())
+    n = 0
+    for t in fila:
+        r = classificador.classificar(t.estabelecimento)
+        if not r.categoria_nome:
+            continue
+        cat = sessao.query(Categoria).filter_by(nome=r.categoria_nome).one_or_none()
+        if cat is None or (t.categoria_id == cat.id and t.confianca == r.confianca):
+            continue
+        t.categoria_id = cat.id
+        t.status_classificacao = "sugerida"
+        t.confianca = r.confianca
+        n += 1
+    sessao.commit()
+    return n

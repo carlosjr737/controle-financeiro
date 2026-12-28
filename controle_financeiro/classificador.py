@@ -11,6 +11,8 @@ class Resultado:
     motivo: str = ""
 
 class Classificador:
+    MIN_SUBSTRING = 4        # menos que isso casa com qualquer coisa
+
     def __init__(self, sessao, fallback: Optional[Callable[[str, list], Optional[str]]] = None):
         self.sessao = sessao
         self.fallback = fallback
@@ -29,11 +31,18 @@ class Classificador:
             return Resultado(self._nome(regra.categoria_id), 1.0, "regra",
                              f"match exato '{chave}'")
 
-        # 2) substring (padrao conhecido contido na chave)
-        for r in self.sessao.query(Regra).all():
-            if r.padrao and r.padrao in chave:
-                return Resultado(self._nome(r.categoria_id), 0.7, "substring",
-                                 f"padrao '{r.padrao}' contido em '{chave}'")
+        # 2) substring: vence o padrao MAIS ESPECIFICO, nao o primeiro que
+        # aparecer. Antes a ordem do banco decidia a categoria — foi assim que
+        # o pagamento do plano de saude virou Ifood. Padrao curto nao vale:
+        # casa com quase tudo e so gera ruido.
+        candidatos = [r for r in self.sessao.query(Regra).all()
+                      if r.padrao and len(r.padrao) >= self.MIN_SUBSTRING
+                      and r.padrao in chave]
+        if candidatos:
+            melhor = max(candidatos,
+                         key=lambda r: (len(r.padrao), r.prioridade or 0))
+            return Resultado(self._nome(melhor.categoria_id), 0.7, "substring",
+                             f"padrao '{melhor.padrao}' contido em '{chave}'")
 
         # 3) fallback injetavel (LLM no Plano 3)
         if self.fallback:

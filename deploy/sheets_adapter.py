@@ -235,3 +235,35 @@ def criar_leitor_fatura_totais(planilha=None):
             totais[classif] = totais.get(classif, 0.0) + v
         return totais
     return leitor
+
+
+def criar_leitor_regras(planilha=None, aba: str = "Regras"):
+    """Lê a aba 'Regras' (Padrão | Classificação | Observação).
+
+    É onde fica o conhecimento de quem é cada pagador. Sem a aba, devolve vazio
+    — a rodada não pode quebrar por causa de uma aba que ainda não existe.
+    """
+    def leitor() -> list:
+        import gspread
+        pl = planilha or _abrir_planilha()
+        try:
+            ws = pl.worksheet(aba)
+        except gspread.WorksheetNotFound:
+            return []
+        valores = ws.get_all_values()
+        if not valores:
+            return []
+        cab = [_norm(c) for c in valores[0]]
+        try:
+            i_padrao = cab.index("padrao")
+            i_classe = next(j for j, c in enumerate(cab) if c.startswith("classific"))
+        except (ValueError, StopIteration):
+            return []
+        linhas = []
+        for row in valores[1:]:
+            padrao = row[i_padrao].strip() if len(row) > i_padrao else ""
+            classe = row[i_classe].strip() if len(row) > i_classe else ""
+            if padrao and classe:
+                linhas.append({"padrao": padrao, "classificacao": classe})
+        return linhas
+    return leitor
