@@ -156,6 +156,28 @@ def _tratar_mensagem(msg):
                 resp = f"Não consegui falar com o banco: {e}"
             responder_chat(chat_id, resp)
             return
+        if texto.lower().startswith("/extrato"):
+            partes = texto.split(maxsplit=1)
+            conta = partes[1].strip() if len(partes) > 1 else ""
+            if not conta:
+                responder_chat(chat_id, "Use: /extrato <id da conta>. "
+                                        "Os ids saem no /contas.")
+                return
+            import datetime as _dt
+            from controle_financeiro.contas import formatar_extrato
+            from controle_financeiro.fontes.banco_mcp import BancoMcpFonte
+            from deploy.transporte_banco_mcp import criar_transporte
+            try:
+                fim = _dt.date.today()
+                fonte = BancoMcpFonte(transporte=criar_transporte(),
+                                      account_id=conta, page_size=100)
+                txs = fonte.buscar_transacoes(
+                    (fim - _dt.timedelta(days=20)).isoformat(), fim.isoformat())
+                resp = formatar_extrato(txs, conta)
+            except Exception as e:  # noqa: BLE001
+                resp = f"Não consegui ler essa conta: {e}"
+            responder_chat(chat_id, resp)
+            return
         # FONTE ÚNICA: lê os totais da aba Fatura (cartão + Pix) e sincroniza as
         # metas da planilha — vale para comandos E perguntas livres (IA).
         realizado_externo = _totais_fatura(s, mes)
