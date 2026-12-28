@@ -104,6 +104,7 @@ def responder_comando(sessao, texto: str, mes: str, teto, hoje: str,
                 "/contas — ids das suas contas no banco\n"
                 "/extrato <id> — últimos lançamentos de uma conta\n"
                 "/historico <id> — quanto extrato o banco guarda\n"
-                "/rodar — busca o que há de novo agora, sem esperar as 8h\n\n"
+                "/rodar — busca o que há de novo agora, sem esperar as 8h\n"
+                "/exportar — despeja o extrato numa aba da planilha\n\n"
                 "Ou mande uma pergunta normal, ex.: “quanto gastei com iFood?”")
     return "Não conheço esse comando. Mande /ajuda."
