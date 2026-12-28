@@ -39,3 +39,19 @@ def test_avisos_aparecem_em_vez_de_sumir():
 
 def test_resultado_vazio_nao_quebra():
     assert formatar_resultado_ciclo({}).strip()
+
+
+def test_mostra_quantas_regras_entraram_e_quantos_foram_reclassificados():
+    """Sem isso ninguem ve se a aba Regras esta funcionando: a resposta do
+    /rodar nao mostrava nem as regras lidas nem o efeito delas."""
+    txt = formatar_resultado_ciclo({"regras": 72, "reclassificados": 38})
+    assert "72" in txt and "38" in txt
+
+
+def test_mostra_quantos_ainda_faltam_na_fila():
+    txt = formatar_resultado_ciclo({"fila": 9})
+    assert "9" in txt and "fila" in txt.lower()
+
+
+def test_fila_vazia_e_dito_com_todas_as_letras():
+    assert "nada" in formatar_resultado_ciclo({"fila": 0}).lower()
