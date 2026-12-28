@@ -7,9 +7,12 @@ def mapear_transacao(raw: dict, portador: str | None = None,
         parcela = f"{ccm.get('installmentNumber')} de {ccm.get('totalInstallments')}"
     tipo_final = tipo or ("cartao" if ccm else "conta")
 
-    # Competência = ciclo da fatura, rotulado pelo mês que cobre (fecha dia X).
+    # Competência do CARTÃO = ciclo da fatura, rotulado pelo mês que cobre
+    # (fecha dia X). Na CONTA CORRENTE não existe ciclo: Pix, boleto e depósito
+    # pertencem ao mês do calendário em que o dinheiro saiu ou entrou — senão um
+    # salário do dia 05 viraria receita do mês anterior.
     mes_comp = data[:7] if len(data) >= 7 else None
-    if dia_fechamento and len(data) >= 10:
+    if dia_fechamento and len(data) >= 10 and tipo_final == "cartao":
         from controle_financeiro.competencia import competencia_ciclo
         mes_comp = competencia_ciclo(data, dia_fechamento)
 

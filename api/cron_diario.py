@@ -1,13 +1,16 @@
-"""Entrypoint único do Vercel.
+"""Entrypoint do ciclo diário no Vercel.
 - GET: ciclo diário (cron). Protegido por CRON_SECRET (Authorization: Bearer).
-- POST: webhook do Telegram (cliques de botão). Protegido pelo secret_token."""
+- POST: webhook do Telegram (cliques de botão). Protegido pelo secret_token.
+
+O fechamento mensal NÃO roda aqui: ele tem a rota /api/fechar_mes. Quando os
+dois dividiam este disparo, o resumo do Telegram saía primeiro e um ciclo lento
+derrubava o fechamento calado (foi o que sumiu com ago, nov e dez/2026)."""
 import os, sys, json, datetime
 from http.server import BaseHTTPRequestHandler
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from deploy.runner import cron_autorizado
 from deploy.main import rodar_ciclo
-from deploy.fechar_mes_main import rodar_fechamento
 from deploy.telegram_callback import tratar_update
 
 
@@ -36,10 +39,8 @@ class handler(BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001
                 return self._responder(500, {"ok": False, "erro": str(e)})
         try:
-            hoje = _hoje_sp()
-            ciclo = rodar_ciclo(hoje=hoje)
-            fechamento = rodar_fechamento(hoje=hoje) if hoje.day == 1 else None
-            self._responder(200, {"ok": True, "ciclo": ciclo, "fechamento": fechamento})
+            ciclo = rodar_ciclo(hoje=_hoje_sp())
+            self._responder(200, {"ok": True, "ciclo": ciclo})
         except Exception as e:  # noqa: BLE001
             self._responder(500, {"ok": False, "erro": str(e)})
 
