@@ -1,7 +1,22 @@
+import re
 from dataclasses import dataclass
 from typing import Callable, Optional
 from controle_financeiro.models import Regra, Categoria
 from controle_financeiro.normalizacao import normalizar_estabelecimento
+
+def casa_padrao(padrao: str, chave: str) -> bool:
+    """O padrao tem que comecar onde comeca uma palavra.
+
+    Substring solta colava categoria errada em quem so tinha letras em comum:
+    "SEGURO" pegava "PAGSEGURO", "POSTO" pegava "IMPOSTOS". Exigir o inicio de
+    palavra (comeco do texto ou depois de algo que nao e letra nem numero)
+    corta esses casos e mantem o resto: "MCDONALD" continua pegando
+    "MCDONALDS" e "UBER" continua pegando "DL*UBERRIDES".
+    """
+    if not padrao:
+        return False
+    return re.search(r"(?:^|[^A-Z0-9])" + re.escape(padrao), chave) is not None
+
 
 @dataclass
 class Resultado:
@@ -43,7 +58,8 @@ class Classificador:
         # o pagamento do plano de saude virou Ifood. Padrao curto nao vale:
         # casa com quase tudo e so gera ruido.
         candidatos = [(p, r) for p, r in pares
-                      if p and len(p) >= self.MIN_SUBSTRING and p in chave]
+                      if p and len(p) >= self.MIN_SUBSTRING
+                      and casa_padrao(p, chave)]
         if candidatos:
             padrao, melhor = max(candidatos,
                                  key=lambda pr: (len(pr[0]), pr[1].prioridade or 0))
