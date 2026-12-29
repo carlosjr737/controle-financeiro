@@ -25,9 +25,15 @@ class Classificador:
     def classificar(self, estabelecimento: str) -> Resultado:
         chave = normalizar_estabelecimento(estabelecimento)
 
+        # O padrao gravado passa pela MESMA normalizacao da descricao. Regra
+        # antiga, gravada quando a chave ainda guardava acento, continua
+        # valendo em vez de virar regra orfa.
+        todas = self.sessao.query(Regra).all()
+        pares = [(normalizar_estabelecimento(r.padrao or ""), r) for r in todas]
+
         # 1) regra exata
-        regra = (self.sessao.query(Regra).filter_by(padrao=chave)
-                 .order_by(Regra.prioridade.desc()).first())
+        exatas = [r for p, r in pares if p == chave]
+        regra = max(exatas, key=lambda r: r.prioridade or 0) if exatas else None
         if regra:
             return Resultado(self._nome(regra.categoria_id), 1.0, "regra",
                              f"match exato '{chave}'")
@@ -36,19 +42,18 @@ class Classificador:
         # aparecer. Antes a ordem do banco decidia a categoria — foi assim que
         # o pagamento do plano de saude virou Ifood. Padrao curto nao vale:
         # casa com quase tudo e so gera ruido.
-        candidatos = [r for r in self.sessao.query(Regra).all()
-                      if r.padrao and len(r.padrao) >= self.MIN_SUBSTRING
-                      and r.padrao in chave]
+        candidatos = [(p, r) for p, r in pares
+                      if p and len(p) >= self.MIN_SUBSTRING and p in chave]
         if candidatos:
-            melhor = max(candidatos,
-                         key=lambda r: (len(r.padrao), r.prioridade or 0))
+            padrao, melhor = max(candidatos,
+                                 key=lambda pr: (len(pr[0]), pr[1].prioridade or 0))
             # Regra que uma PESSOA escreveu (aba ou correção pelo botão) vale
             # como certeza e tira o lançamento da fila. Regra aprendida sozinha
             # do histórico continua sendo palpite, e fica pra conferir.
             escrita = (melhor.prioridade or 0) >= self.PRIORIDADE_ESCRITA
             return Resultado(self._nome(melhor.categoria_id),
                              1.0 if escrita else 0.7, "substring",
-                             f"padrao '{melhor.padrao}' contido em '{chave}'")
+                             f"padrao '{padrao}' contido em '{chave}'")
 
         # 3) fallback injetavel (LLM no Plano 3)
         if self.fallback:
