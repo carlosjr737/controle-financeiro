@@ -42,10 +42,14 @@ def test_padrao_curto_demais_nao_casa_com_nada():
 
 
 def test_empate_no_tamanho_usa_a_prioridade():
-    # "MENTO" e "AMENT" tem 5 letras e os dois estao em "PAGAMENTO"
-    s = _sessao_com(("MENTO", "Outros", 100),
-                    ("AMENT", "Lazer", 200))
-    assert Classificador(s).classificar("PAGAMENTO PARA X").categoria_nome == "Lazer"
+    # 29/12/2026: o exemplo antigo usava "MENTO" e "AMENT" dentro de
+    # "PAGAMENTO" — dois pedacos no MEIO de uma palavra, que desde a regra de
+    # fronteira nao casam mais (era assim que "SEGURO" pegava "PAGSEGURO").
+    # O criterio sob teste e o mesmo: dois padroes do mesmo tamanho, ganha o de
+    # maior prioridade. So o exemplo mudou para palavras de verdade.
+    s = _sessao_com(("ALFA", "Outros", 100),
+                    ("BETA", "Lazer", 200))
+    assert Classificador(s).classificar("ALFA BETA LTDA").categoria_nome == "Lazer"
 
 
 def test_regra_exata_continua_ganhando_de_tudo():
