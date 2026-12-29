@@ -9,10 +9,12 @@ def test_aba_fatura():
 def test_linhas_para_fatura_so_cartao_classificado():
     e = criar_engine("sqlite://"); Base.metadata.create_all(e); s = criar_sessao(e)
     uber = Categoria(nome="Uber"); s.add(uber); s.flush()
+    # confianca 1.0 = veio de regra. Desde 28/12 a planilha so recebe
+    # classificacao em que o robo confia (ver test_palpite_fraco).
     s.add(Transacao(id_externo="x1", estabelecimento="DL*Uber", portador="Carlos",
                     valor=20.0, data="2026-06-10", parcela=None, tipo="cartao",
                     categoria_id=uber.id, mes_competencia="2026-06",
-                    status_classificacao="sugerida"))
+                    status_classificacao="sugerida", confianca=1.0))
     s.add(Transacao(id_externo="x2", estabelecimento="PIX", valor=50.0, tipo="conta",
                     mes_competencia="2026-06", status_classificacao="sugerida"))  # não-cartão
     s.commit()

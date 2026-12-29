@@ -43,11 +43,16 @@ def transacoes_para_revisar(sessao, mes: str, limite: int = 12) -> list:
                  Transacao.status_classificacao.in_(["sugerida", "pendente"]),
                  Transacao.confianca < 1.0)
          .order_by(Transacao.id.desc()).limit(limite))
+    from controle_financeiro.dre_fatura import CONFIANCA_MINIMA
     itens = []
     for t in q:
         cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
+        # chute não aparece como sugestão: um toque distraído no botão viraria
+        # regra definitiva em cima de um palpite errado.
+        confiavel = cat is not None and (t.confianca or 0) >= CONFIANCA_MINIMA
         itens.append({"id": t.id, "estabelecimento": t.estabelecimento, "data": t.data or "",
-                      "valor": abs(t.valor), "categoria_nome": cat.nome if cat else None})
+                      "valor": abs(t.valor),
+                      "categoria_nome": cat.nome if confiavel else None})
     return itens
 
 

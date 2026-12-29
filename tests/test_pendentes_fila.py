@@ -21,15 +21,26 @@ def _tx(s, nome, valor, status, confianca, cat=None):
                     confianca=confianca, categoria_id=cat))
 
 
-def test_mostra_o_palpite_fraco_que_esta_na_fila():
+def test_item_com_palpite_fraco_aparece_mas_sem_mostrar_o_chute():
+    """Ele TEM que aparecer na fila (o gasto existe). Mas o chute nao e
+    mostrado como sugestao: desde 28/12, palpite de IA nao vira sugestao
+    em lugar nenhum — ver test_palpite_fraco."""
     s = _sessao()
     outros = Categoria(nome="Outros"); s.add(outros); s.flush()
     _tx(s, "PIX ENVIADO PARA FULANO", 198.0, "sugerida", 0.4, outros.id)
     s.commit()
     txt = pendentes_texto(s, "2026-12")
     assert "FULANO" in txt
-    assert "Outros" in txt          # mostra o palpite, pra ele conferir
+    assert "Outros" not in txt
     assert "Nenhum pendente" not in txt
+
+
+def test_palpite_vindo_de_regra_continua_aparecendo():
+    s = _sessao()
+    cat = Categoria(nome="Restaurantes"); s.add(cat); s.flush()
+    _tx(s, "ALMANARA", 267.0, "sugerida", 0.7, cat.id)
+    s.commit()
+    assert "Restaurantes" in pendentes_texto(s, "2026-12")
 
 
 def test_conta_a_fila_inteira_mesmo_mostrando_so_uma_parte():

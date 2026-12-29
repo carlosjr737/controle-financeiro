@@ -4,6 +4,11 @@ e um id na última coluna, pra deduplicar e atualizar a classificação depois."
 from controle_financeiro.models import Transacao, Categoria
 from controle_financeiro.regras_negocio import eh_reembolso
 
+# Abaixo disto é chute (o fallback de IA dá 0.5), e chute não vira
+# classificação na planilha: em 28/12 isso pôs R$ 2.825 de peça de moto e
+# película na linha de Ifood da DRE. Melhor não somado do que somado errado.
+CONFIANCA_MINIMA = 0.7
+
 MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]
 
 def aba_fatura(mes: str) -> str:
@@ -38,7 +43,8 @@ def linhas_para_fatura(sessao, mes: str, incluir_conta: bool = False) -> list[di
             "portador": t.portador or "",
             "valor": t.valor,   # com sinal: pagamento sai negativo
             "parcela": t.parcela or "",
-            "classificacao": cat.nome if cat else "",
+            "classificacao": (cat.nome if cat and (t.confianca or 0) >= CONFIANCA_MINIMA
+                              else ""),
         })
     return linhas
 
