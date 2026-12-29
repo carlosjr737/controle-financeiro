@@ -1,8 +1,14 @@
 import re
 import unicodedata
 
-# prefixos de adquirencia/gateway que poluem o nome do estabelecimento
-_PREFIXOS = re.compile(r"^(DL|MP|MC|EBN|EC|PG|IFD|STB|TB|PARC=\d*)\s*\*?\s*", re.IGNORECASE)
+# Prefixos de adquirencia/gateway que poluem o nome do estabelecimento.
+# So valem quando SEPARADOS do nome por "*" ou espaco: colados, eles comiam
+# letras de verdade ("MCDONALD39S" virava "DONALD39S", "Pgto fatura" virava
+# "TO FATURA", "DL" sozinho virava chave vazia).
+_SIGLAS = r"DL|MP|MC|EBN|EC|PG|IFD|STB|TB"
+_PREFIXOS = re.compile(
+    rf"^(?:(?:{_SIGLAS})\s*\*\s*|(?:{_SIGLAS})\s+|PARC=\d*\s*\*?\s*)",
+    re.IGNORECASE)
 
 def _sem_acento(texto: str) -> str:
     """Acento não pode decidir se uma regra casa. O banco escreve
