@@ -1,6 +1,7 @@
 """Consultas pro bot: detalhe de linha, pendentes, contexto p/ IA e comandos."""
 from controle_financeiro.comparador import comparar_orcamento
 from controle_financeiro.models import Transacao, Categoria
+from controle_financeiro.apresentacao import nome_para_tela
 
 def detalhe_linha(sessao, mes: str, categoria_nome: str,
                   realizado_externo: dict | None = None) -> str:
@@ -24,7 +25,7 @@ def detalhe_linha(sessao, mes: str, categoria_nome: str,
         if not l:
             partes.append(f"{cat.nome}: R$ {sum(abs(t.valor) for t in txs):.0f} (sem meta no orçamento)")
         for t in txs[:15]:
-            partes.append(f"  - {t.data or ''} {t.estabelecimento[:24]} R$ {abs(t.valor):.0f}")
+            partes.append(f"  - {t.data or ''} {nome_para_tela(t.estabelecimento, 24)} R$ {abs(t.valor):.0f}")
     return "\n".join(partes)
 
 def pendentes_texto(sessao, mes: str, limite: int = 40) -> str:
@@ -45,7 +46,7 @@ def pendentes_texto(sessao, mes: str, limite: int = 40) -> str:
         data = (i.get("data") or "")[-5:].replace("-", "/")
         palpite = f" → {i['categoria_nome']}?" if i.get("categoria_nome") else ""
         inicio = f"  - {data} " if data else "  - "
-        partes.append(f"{inicio}{i['estabelecimento'][:26]} "
+        partes.append(f"{inicio}{nome_para_tela(i['estabelecimento'])} "
                       f"R$ {i['valor']:.0f}{palpite}")
     if total > len(itens):
         partes.append(f"(mostrando {len(itens)} de {total})")
@@ -77,7 +78,7 @@ def contexto_para_ia(sessao, mes: str, realizado_externo: dict | None = None,
     partes.append("Transações recentes (estab | valor | categoria):")
     for t in txs:
         cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
-        partes.append(f"- {t.estabelecimento[:26]} | R$ {abs(t.valor):.0f} | {cat.nome if cat else '?'}")
+        partes.append(f"- {nome_para_tela(t.estabelecimento)} | R$ {abs(t.valor):.0f} | {cat.nome if cat else '?'}")
     return "\n".join(partes)
 
 def responder_comando(sessao, texto: str, mes: str, teto, hoje: str,

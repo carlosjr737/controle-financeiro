@@ -3,6 +3,7 @@
 Lógica pura: recebe o que o probe devolveu e monta a mensagem. A chamada de rede
 fica no adaptador (`deploy/probe_fatura.probar_contas`).
 """
+from controle_financeiro.apresentacao import nome_para_tela
 
 def _saldo(conta: dict):
     """Saldo da conta, se o banco mandar. O nome do campo varia (balance,
@@ -69,7 +70,7 @@ def formatar_extrato(transacoes: list, conta: str, limite: int = 8) -> str:
         except (TypeError, ValueError):
             valor = 0.0
         data = str(t.get("date", ""))[:10]
-        desc = (t.get("description") or "")[:34]
+        desc = nome_para_tela(t.get("description") or "", 34)
         linhas.append(f"{'+' if entrada else '-'} {data} {desc} R$ {valor:,.0f}")
     if len(transacoes) > limite:
         linhas.append(f"... e mais {len(transacoes) - limite}.")
