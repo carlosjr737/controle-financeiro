@@ -5,8 +5,11 @@ mesmo lancamento com ids diferentes contaria em dobro) antes de ligar o extrato.
 """
 from controle_financeiro.contas import formatar_contas, formatar_extrato
 
+# A descricao do banco vem com prefixo ("PIX ENVIADO ..."). Desde 29/12/2026 a
+# tela mostra o NOME, nao o prefixo: ele comia 17 dos 26 caracteres da linha e
+# o dono nao reconhecia a pessoa (ver test_nome_na_tela).
 TXS = [
-    {"id": "a1", "description": "PIX ENVIADO ESCOLA", "amount": "900",
+    {"id": "a1", "description": "PIX ENVIADO ESCOLA INFANTIL DO PARQUE", "amount": "900",
      "date": "2026-12-20", "type": "DEBIT"},
     {"id": "a2", "description": "SALARIO ACME", "amount": "16000",
      "date": "2026-12-05", "type": "CREDIT"},
@@ -16,11 +19,12 @@ TXS = [
 def test_mostra_data_descricao_valor_e_sinal():
     txt = formatar_extrato(TXS, "0559eda3")
     assert "0559eda3" in txt
-    assert "PIX ENVIADO ESCOLA" in txt and "900" in txt
+    assert "ESCOLA INFANTIL" in txt and "900" in txt
+    assert "PIX ENVIADO" not in txt            # o prefixo nao ocupa a tela
     assert "SALARIO ACME" in txt
     linha_entrada = [l for l in txt.splitlines() if "SALARIO" in l][0]
     assert linha_entrada.strip().startswith("+")      # entrada marcada
-    linha_saida = [l for l in txt.splitlines() if "PIX ENVIADO" in l][0]
+    linha_saida = [l for l in txt.splitlines() if "ESCOLA" in l][0]
     assert linha_saida.strip().startswith("-")        # saida marcada
 
 
@@ -37,7 +41,7 @@ def test_conta_sem_movimento_avisa_em_vez_de_vir_vazio():
 def test_limita_a_lista_pra_nao_estourar_a_mensagem():
     muitas = [dict(TXS[0], id=str(i)) for i in range(40)]
     txt = formatar_extrato(muitas, "x", limite=5)
-    assert txt.count("PIX ENVIADO ESCOLA") == 5
+    assert txt.count("ESCOLA INFANTIL") == 5
     assert "40 lançamento" in txt
 
 

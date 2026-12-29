@@ -1,6 +1,7 @@
 from controle_financeiro.models import Transacao, Categoria
 from controle_financeiro.comparador import comparar_orcamento
 from controle_financeiro.regras_negocio import eh_entrada
+from controle_financeiro.apresentacao import nome_para_tela
 
 def montar_resumo_diario(sessao, mes: str, data: str, teto: float | None = None,
                          realizado_externo: dict | None = None,
@@ -23,7 +24,7 @@ def montar_resumo_diario(sessao, mes: str, data: str, teto: float | None = None,
         partes.append(f"Gastos de hoje ({len(saidas)}): R$ {total_dia:.0f}")
         for t in saidas[:20]:
             cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
-            partes.append(f"  - {t.estabelecimento[:28]} R$ {abs(t.valor):.0f} "
+            partes.append(f"  - {nome_para_tela(t.estabelecimento, 28)} R$ {abs(t.valor):.0f} "
                           f"({cat.nome if cat else '?'})")
     else:
         partes.append("Sem gastos novos hoje.")
@@ -34,7 +35,7 @@ def montar_resumo_diario(sessao, mes: str, data: str, teto: float | None = None,
         partes.append(f"Entrou hoje ({len(entradas)}): R$ {total_entrou:.0f}")
         for t in entradas[:10]:
             cat = sessao.get(Categoria, t.categoria_id) if t.categoria_id else None
-            partes.append(f"  + {t.estabelecimento[:28]} R$ {abs(t.valor):.0f} "
+            partes.append(f"  + {nome_para_tela(t.estabelecimento, 28)} R$ {abs(t.valor):.0f} "
                           f"({cat.nome if cat else '?'})")
 
     # total = espelho da Fatura/DRE quando vier de fora; senão, do banco
