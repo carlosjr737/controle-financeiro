@@ -101,7 +101,17 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
         contas_extra = [(BancoMcpFonte(transporte=transporte, account_id=a, page_size=page_size), "conta")
                         for a in ids_conta]
         fallback = criar_fallback_ia(criar_cliente_ia()) if os.environ.get("LLM_API_KEY") else None
-        classificador = Classificador(s, fallback=fallback)
+        # faixas conferidas pro dinheiro do DK (aba 'Valores DK'). Sem a aba,
+        # vem vazio e o robô pergunta toda entrada do DK: errar pra mais numa
+        # pergunta é barato, errar o lançamento na DRE não é.
+        try:
+            from deploy.sheets_adapter import criar_leitor_faixas_dk
+            faixas_dk = criar_leitor_faixas_dk()()
+            resultado["faixas_dk"] = len(faixas_dk)
+        except Exception as e:  # noqa: BLE001
+            faixas_dk = []
+            resultado["faixas_dk_aviso"] = str(e)
+        classificador = Classificador(s, fallback=fallback, faixas_dk=faixas_dk)
 
         # 3. ingestão (cartão + contas correntes, se houver)
         resultado["ingestao"] = ingerir(s, fonte, classificador, desde, ate,
@@ -118,7 +128,7 @@ def rodar_ciclo(hoje: datetime.date | None = None) -> dict:
         try:
             from controle_financeiro.revisao import reclassificar_fila
             resultado["reclassificados"] = reclassificar_fila(
-                s, Classificador(s), mes)
+                s, Classificador(s, faixas_dk=faixas_dk), mes)
         except Exception as e:  # noqa: BLE001
             resultado["reclassificacao_aviso"] = str(e)
 

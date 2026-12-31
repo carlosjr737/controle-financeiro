@@ -269,6 +269,59 @@ def criar_leitor_regras(planilha=None, aba: str = "Regras"):
     return leitor
 
 
+
+def criar_leitor_faixas_dk(planilha=None, aba: str = "Valores DK"):
+    """Lê a aba 'Valores DK' (De | Até | Categoria | Observação).
+
+    É onde moram as faixas de valor que o dono já conferiu para o dinheiro que
+    vem do DK: salários, reembolsos fixos e o teto do que é custo pago no
+    cartão. Elas ficam aqui, e não no código, porque este repositório é público
+    e valor de salário de família é dado privado.
+
+    A ORDEM DAS LINHAS IMPORTA: vence a primeira faixa que casa, então as
+    específicas vêm primeiro e a mais ampla por último. Linha com 'De' e sem
+    'Até' vale como valor único.
+
+    Sem a aba, devolve vazio — e aí o robô pergunta toda entrada do DK, que é o
+    lado seguro de errar.
+    """
+    def leitor() -> list:
+        import gspread
+        from controle_financeiro.entrada_dk import Faixa
+        pl = planilha or _abrir_planilha()
+        try:
+            ws = pl.worksheet(aba)
+        except gspread.WorksheetNotFound:
+            return []
+        valores = ws.get_all_values()
+        if not valores:
+            return []
+        cab = [_norm(c) for c in valores[0]]
+        try:
+            i_de = cab.index("de")
+            i_cat = next(j for j, c in enumerate(cab) if c.startswith("categor"))
+        except (ValueError, StopIteration):
+            return []
+        i_ate = cab.index("ate") if "ate" in cab else None
+        i_nota = next((j for j, c in enumerate(cab)
+                       if c.startswith("observ") or c.startswith("nota")), None)
+
+        def cel(row, i):
+            return row[i].strip() if i is not None and len(row) > i else ""
+
+        faixas = []
+        for row in valores[1:]:
+            de = _parse_num(cel(row, i_de))
+            cat = cel(row, i_cat)
+            if de is None or not cat:
+                continue
+            ate = _parse_num(cel(row, i_ate))
+            faixas.append(Faixa(de=de, ate=de if ate is None else ate,
+                                categoria=cat, nota=cel(row, i_nota)))
+        return faixas
+    return leitor
+
+
 def criar_escritor_extrato_bruto(planilha=None, aba: str = "Extrato bruto"):
     """Despeja o extrato cru numa aba, numa chamada só.
 

@@ -53,7 +53,7 @@ def ingerir(sessao, fonte, classificador, desde: str, ate: str,
 
         if not criada:
             continue
-        r = classificador.classificar(t.estabelecimento)
+        r = classificador.classificar(t.estabelecimento, t.valor)
         if r.categoria_nome and eh_categoria_pagamento(r.categoria_nome):
             cat = _garantir_categoria(sessao, "PGTO FATURA")
             t.categoria_id = cat.id
